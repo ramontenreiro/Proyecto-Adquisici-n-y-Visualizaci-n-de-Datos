@@ -126,9 +126,9 @@ with tab4:
     st.header("Apartado 4 - Valor de mercado vs Calificación media")
 
     # SUPUESTO: ajusta nombre del fichero y de las columnas
-    jugadores = pd.read_excel('jugadoresWC26.xlsx')
+    jugadores = pd.read_excel('jugadoresWC2026.xlsx')
     COL_NOMBRE = 'nombre_jugador'
-    COL_SELECCION = 'seleccion'
+    COL_SELECCION = 'seleccion_nacional'
     COL_POSICION = 'posicion'
     COL_VALOR = 'valor_mercado'
     COL_RATING = 'calificacion_media'
