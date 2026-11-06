@@ -5,15 +5,17 @@ import streamlit as st
 # Cargamos los datos
 partidos = pd.read_excel('partidosWC26.xlsx')
 eventos = pd.read_excel('eventosWC26.xlsx')
+jugadores = pd.read_excel('jugadoresWC26.xlsx')
 
 st.title("Bloque 2 - Mundial 2026")
 
 # Creamos dos pestañas para separar los ejercicios
-tab1, tab2, tab3 , tab4= st.tabs([
+tab1, tab2, tab3, tab4, tab5= st.tabs([
     "Apartado 1 - Francia vs Inglaterra",
     "Apartado 2 - Heatmap",
     "Apartado 3 - Eventos por selección",
-    "Apartado 4 - Valor de mercado vs Calificación"
+    "Apartado 4 - Valor de mercado vs Calificación",
+    "Apartado 5 - Top 15 mejores jugadores"
 ])
 #streamlit run Javier_y_Ramon_Bloque2.py
 
@@ -125,8 +127,6 @@ with tab3:
 with tab4:
     st.header("Apartado 4 - Valor de mercado vs Calificación media")
 
-    # SUPUESTO: ajusta nombre del fichero y de las columnas
-    jugadores = pd.read_excel('jugadoresWC2026.xlsx')
     COL_NOMBRE = 'nombre_jugador'
     COL_SELECCION = 'seleccion_nacional'
     COL_POSICION = 'posicion'
@@ -181,3 +181,89 @@ with tab4:
 
     else:
         st.warning("No hay suficientes jugadores para los filtros seleccionados.")
+
+
+# =========================================================
+# APARTADO 5
+# =========================================================
+with tab5:
+    st.header("Apartado 5 - Top 15 mejores jugadores")
+
+    C_NOMBRE = 'nombre_jugador'
+    C_SELECCION = 'seleccion_nacional'
+    C_MIN = 'minutos_jugados'
+    C_GOLES = 'goles'
+    C_ASIST = 'asistencias'
+    C_CONCEDIDOS = 'goles_concedidos'
+    C_AMARILLAS = 'tarjetas_amarillas'
+    C_ROJAS = 'tarjetas_rojas'
+    C_VALOR = 'valor_mercado'
+
+    jugadores['goles_min'] = jugadores[C_GOLES] / jugadores[C_MIN]
+    jugadores['ga_min'] = (jugadores[C_GOLES] + jugadores[C_ASIST]) / jugadores[C_MIN]
+    jugadores['asist_min'] = jugadores[C_ASIST] / jugadores[C_MIN]
+    jugadores['concedidos_min'] = jugadores[C_CONCEDIDOS] / jugadores[C_MIN]
+    jugadores['amarillas_min'] = jugadores[C_AMARILLAS] / jugadores[C_MIN]
+    jugadores['rojas_min'] = jugadores[C_ROJAS] / jugadores[C_MIN]
+
+    pesos = {
+        'goles_min':      0.25,   # positivas
+        'ga_min':         0.20,
+        'asist_min':      0.15,
+        'concedidos_min': -0.20,  # negativas (restan)
+        'amarillas_min':  -0.10,
+        'rojas_min':      -0.10,
+    }
+    for metrica in pesos:
+        jugadores[metrica + '_pct'] = jugadores[metrica].rank(pct=True)
+
+    jugadores['metrica_agregada'] = sum(jugadores[m + '_pct'] * p for m, p in pesos.items())
+
+    with st.expander("Pesos de la métrica agregada"):
+        st.write(pesos)
+
+    jugadores['ranking_mercado'] = jugadores[C_VALOR].rank(ascending=False, method='min')
+
+    opciones = {
+        'Métrica agregada': 'metrica_agregada',
+        'Goles + asistencias / minuto': 'ga_min',
+        'Goles / minuto': 'goles_min',
+        'Asistencias / minuto': 'asist_min',
+    }
+    nombre_metrica = st.selectbox('Métrica para el top 15', list(opciones.keys()))
+    col_metrica = opciones[nombre_metrica]
+
+    min_ranking = st.slider('Minutos mínimos para entrar en el ranking (0 = sin filtro)', 0, 300, 90, step=15)
+
+    candidatos = jugadores[jugadores[C_MIN] >= min_ranking].dropna(subset=[col_metrica, 'ranking_mercado'])
+    top15 = candidatos.sort_values(col_metrica, ascending=False).head(15).copy()
+    top15['etiqueta_mercado'] = 'Mercado: ' + top15['ranking_mercado'].astype(int).astype(str) + 'º'
+
+    fig_top = px.bar(
+        top15,
+        x=col_metrica,
+        y=C_NOMBRE,
+        orientation='h',
+        text='etiqueta_mercado',
+        color='ranking_mercado',
+        color_continuous_scale='RdYlGn_r',
+        hover_data=[C_SELECCION, C_MIN, C_VALOR],
+        title=f'Top 15 en {nombre_metrica} (con su ranking en valor de mercado)',
+        labels={col_metrica: nombre_metrica, C_NOMBRE: 'Jugador', 'ranking_mercado': 'Ranking mercado'}
+    )
+    fig_top.update_yaxes(categoryorder='total ascending')   # el mejor arriba
+    fig_top.update_traces(textposition='outside')
+    st.plotly_chart(fig_top, width='stretch')
+
+    top15_mercado = set(jugadores.nsmallest(15, 'ranking_mercado')[C_NOMBRE])
+    coinciden = []
+    for j in top15[C_NOMBRE]:
+        if j in top15_mercado:
+            coinciden.append(j)
+    corr_rankings = candidatos[col_metrica].rank(ascending=False).corr(candidatos['ranking_mercado'])
+
+    c1, c2 = st.columns(2)
+    c1.metric('Del top 15 de rendimiento, también en el top 15 de mercado', f'{len(coinciden)} de 15')
+    c2.metric('Correlación entre ranking de rendimiento y de mercado', f'{corr_rankings:.2f}')
+    if coinciden:
+        st.write("Coinciden:", ", ".join(coinciden))
