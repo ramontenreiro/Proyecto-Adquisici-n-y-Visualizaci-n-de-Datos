@@ -173,14 +173,11 @@ with tab4:
         fig.update_traces(marker_size=9, selector=dict(mode='markers'))
         st.plotly_chart(fig, width='stretch')
 
-        pearson = datos[COL_VALOR].corr(datos[COL_RATING], method='pearson')
-        spearman = datos[COL_VALOR].corr(datos[COL_RATING], method='spearman')
-        c1, c2, c3 = st.columns(3)
+        corr = datos[COL_VALOR].corr(datos[COL_RATING])
+
+        c1, c2 = st.columns(2)
         c1.metric('Jugadores', len(datos))
-        c2.metric('Pearson (r)', f'{pearson:.2f}')
-        c3.metric('Spearman (ρ)', f'{spearman:.2f}')
+        c2.metric('Correlación (r)', f'{corr:.2f}')
+
     else:
         st.warning("No hay suficientes jugadores para los filtros seleccionados.")
-
-
-
