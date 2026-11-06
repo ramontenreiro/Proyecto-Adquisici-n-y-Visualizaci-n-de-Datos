@@ -9,10 +9,11 @@ eventos = pd.read_excel('eventosWC26.xlsx')
 st.title("Bloque 2 - Mundial 2026")
 
 # Creamos dos pestañas para separar los ejercicios
-tab1, tab2, tab3 = st.tabs([
+tab1, tab2, tab3 , tab4= st.tabs([
     "Apartado 1 - Francia vs Inglaterra",
     "Apartado 2 - Heatmap",
-    "Apartado 3 - Eventos por selección"
+    "Apartado 3 - Eventos por selección",
+    "Apartado 4 - Valor de mercado vs Calificación"
 ])
 #streamlit run Javier_y_Ramon_Bloque2.py
 
@@ -116,6 +117,70 @@ with tab3:
     )
 
     st.plotly_chart(fig_eventos, width='stretch')
+
+
+# =========================================================
+# APARTADO 4
+# =========================================================
+with tab4:
+    st.header("Apartado 4 - Valor de mercado vs Calificación media")
+
+    # SUPUESTO: ajusta nombre del fichero y de las columnas
+    jugadores = pd.read_excel('jugadoresWC26.xlsx')
+    COL_NOMBRE = 'nombre_jugador'
+    COL_SELECCION = 'seleccion'
+    COL_POSICION = 'posicion'
+    COL_VALOR = 'valor_mercado'
+    COL_RATING = 'calificacion_media'
+    COL_MINUTOS = 'minutos_jugados'
+    COL_PARTIDOS = 'partidos_jugados'
+
+    # Filtro base: al menos 180 minutos y datos válidos en ambas variables
+    base = jugadores[jugadores[COL_MINUTOS] >= 180].dropna(subset=[COL_VALOR, COL_RATING]).copy()
+
+    criterio = st.radio('Filtrar por', ['Sin filtro', 'Selección', 'Partidos jugados', 'Posición'], horizontal=True)
+
+    datos = base
+    if criterio == 'Selección':
+        sel = st.multiselect('Selección', sorted(base[COL_SELECCION].dropna().unique()))
+        if sel:
+            datos = base[base[COL_SELECCION].isin(sel)]
+    elif criterio == 'Posición':
+        pos = st.multiselect('Posición', sorted(base[COL_POSICION].dropna().unique()))
+        if pos:
+            datos = base[base[COL_POSICION].isin(pos)]
+    elif criterio == 'Partidos jugados':
+        pmin, pmax = int(base[COL_PARTIDOS].min()), int(base[COL_PARTIDOS].max())
+        if pmin < pmax:
+            rango = st.slider('Partidos jugados', pmin, pmax, (pmin, pmax))
+            datos = base[base[COL_PARTIDOS].between(*rango)]
+
+    escala_log = st.checkbox('Escala logarítmica en valor de mercado', value=True)
+
+    if len(datos) >= 3:
+        fig = px.scatter(
+            datos,
+            x=COL_VALOR,
+            y=COL_RATING,
+            color=COL_POSICION,
+            hover_name=COL_NOMBRE,
+            hover_data=[COL_SELECCION, COL_PARTIDOS, COL_MINUTOS],
+            trendline='ols',            # requiere: pip install statsmodels
+            log_x=escala_log,
+            title='Valor de mercado vs Calificación media (≥180 min)',
+            labels={COL_VALOR: 'Valor de mercado (€)', COL_RATING: 'Calificación media'}
+        )
+        fig.update_traces(marker_size=9, selector=dict(mode='markers'))
+        st.plotly_chart(fig, width='stretch')
+
+        pearson = datos[COL_VALOR].corr(datos[COL_RATING], method='pearson')
+        spearman = datos[COL_VALOR].corr(datos[COL_RATING], method='spearman')
+        c1, c2, c3 = st.columns(3)
+        c1.metric('Jugadores', len(datos))
+        c2.metric('Pearson (r)', f'{pearson:.2f}')
+        c3.metric('Spearman (ρ)', f'{spearman:.2f}')
+    else:
+        st.warning("No hay suficientes jugadores para los filtros seleccionados.")
 
 
 
