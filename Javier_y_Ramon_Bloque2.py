@@ -1,4 +1,5 @@
 import pandas as pd
+import numpy as np
 import plotly.express as px
 import streamlit as st
 
@@ -10,14 +11,15 @@ jugadores = pd.read_excel('jugadoresWC26.xlsx')
 st.title("Bloque 2 - Mundial 2026")
 
 # Creamos dos pestañas para separar los ejercicios
-tab1, tab2, tab3, tab4, tab5= st.tabs([
+tab1, tab2, tab3, tab4, tab5, tab6= st.tabs([
     "Apartado 1 - Francia vs Inglaterra",
     "Apartado 2 - Heatmap",
     "Apartado 3 - Eventos por selección",
     "Apartado 4 - Valor de mercado vs Calificación",
-    "Apartado 5 - Top 15 mejores jugadores"
+    "Apartado 5 - Top 15 mejores jugadores",
+    "Apartado 6 - Gráfico de Burbujas"
 ])
-#streamlit run Javier_y_Ramon_Bloque2.py
+
 
 # =========================================================
 # APARTADO 1
@@ -267,3 +269,58 @@ with tab5:
     c2.metric('Correlación entre ranking de rendimiento y de mercado', f'{corr_rankings:.2f}')
     if coinciden:
         st.write("Coinciden:", ", ".join(coinciden))
+
+
+# =========================================================
+# APARTADO 6
+# =========================================================
+with tab6:
+    st.header("Apartado 6 - Minutos, calificación y valor de mercado")
+
+    C_NOMBRE = 'nombre_jugador'
+    C_SELECCION = 'seleccion_nacional'
+    C_POSICION = 'posicion'
+    C_MIN = 'minutos_jugados'
+    C_RATING = 'calificacion_media'
+    C_VALOR = 'valor_mercado'
+    C_GOLES = 'goles'
+
+    # Solo quitamos filas sin datos o con valor de mercado 0 (no se puede dibujar una burbuja)
+    bub = jugadores.dropna(subset=[C_MIN, C_RATING, C_VALOR]).copy()
+    bub = bub[(bub[C_VALOR] > 0) & (bub[C_MIN] > 0)]
+
+    # Color específico para los que han marcado
+    bub['Goleador'] = np.where(bub[C_GOLES] > 0, 'Ha marcado', 'No ha marcado')
+
+    # Filtros por selección y posición
+    col1, col2 = st.columns(2)
+    sel = col1.multiselect('Selección', sorted(bub[C_SELECCION].dropna().unique()), key='sel_burbujas')
+    pos = col2.multiselect('Posición', sorted(bub[C_POSICION].dropna().unique()), key='pos_burbujas')
+
+    if sel:
+        bub = bub[bub[C_SELECCION].isin(sel)]
+    if pos:
+        bub = bub[bub[C_POSICION].isin(pos)]
+
+    min_burbujas = st.slider('Minutos mínimos (0 = sin filtro)', 0, 600, 0, step=30, key='min_burbujas')
+    bub = bub[bub[C_MIN] >= min_burbujas]
+
+    if len(bub) >= 3:
+        fig_bub = px.scatter(
+            bub,
+            x=C_MIN,
+            y=C_RATING,
+            size=C_VALOR,
+            size_max=45,
+            color='Goleador',
+            color_discrete_map={'Ha marcado': '#e63946', 'No ha marcado': '#adb5bd'},
+            hover_name=C_NOMBRE,
+            hover_data=[C_SELECCION, C_POSICION, C_GOLES, C_VALOR],
+            opacity=0.7,
+            title='Minutos jugados vs Calificación media (tamaño = valor de mercado)',
+            labels={C_MIN: 'Minutos jugados', C_RATING: 'Calificación media'}
+        )
+        st.plotly_chart(fig_bub, width='stretch')
+
+
+#streamlit run Javier_y_Ramon_Bloque2.py
