@@ -3,7 +3,7 @@
 **Autores:** Ramon Tenreiro Arias y Javier Ruiz Anguera de Sojo  
 **Asignatura:** Adquisición y visualización de datos · IMAT · Comillas ICAI
 
-## Objetivo
+## Objetivos
 
 Esta versión está diseñada para funcionar con servicios gratuitos:
 
